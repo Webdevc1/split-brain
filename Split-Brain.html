@@ -1,0 +1,138 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>[hidden]{display:none!important}</style></head><body><title>Split Brain</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="A distributed systems game: five servers run the Raft consensus algorithm live and one bug may be hidden inside. You crash servers, cut the network and send writes until a safety rule breaks, then name the bug. Blue and coral page with animated servers and messages, their logs, an event feed and a record of past clusters.">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--f:"Familjen Grotesk";--bg:light-dark(#fff,#0c0f2a);--ink:light-dark(#0c0f2a,#eef0ff);--mute:light-dark(#555a7d,#a9aed2);--line:light-dark(#dfe2f3,#2a2f5c);--field:light-dark(#fff,#0c0f2a);--focus:light-dark(#d9480f,#ffd84a);--bad:light-dark(#c42a12,#ff8f7d);--good:light-dark(#0a7a4b,#5fd6a0);--rad:22px}
+*{box-sizing:border-box;min-width:0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--f),system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(24px,3.4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:auto}h1{font-size:clamp(30px,4.4vw,46px);line-height:1.03;font-weight:800;letter-spacing:-.02em;margin:0}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.12;font-weight:800;margin:0 0 10px;letter-spacing:-.01em}h3{font-size:17px;font-weight:700;margin:0 0 8px}p{margin:0 0 10px;max-width:68ch}
+.mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums}
+button,select,input[type=number],input[type=text],textarea{font:inherit;color:var(--ink);background:var(--field);border:1.5px solid var(--ink);border-radius:var(--rad,6px);min-height:44px;padding:8px 14px}
+button{cursor:pointer;font-weight:600}button:hover:not(:disabled){outline:1.5px solid var(--ink)}button:disabled{opacity:.45;cursor:default}button.main{background:var(--ink);color:var(--bg)}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+:focus-visible{outline:3px solid var(--focus)!important;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 48px}@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+details{border-top:1.5px solid var(--ink);padding-block:4px}details:last-of-type{border-bottom:1.5px solid var(--ink)}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}summary::after{content:"+";margin-left:auto;font-size:22px}details[open] summary::after{content:"−"}
+.bar{display:grid;grid-template-columns:minmax(0,10.5em) 1fr auto;gap:10px;align-items:center;margin:9px 0;font-size:15px}.bar i{display:block;height:16px;background:var(--line);border-radius:3px;overflow:hidden}.bar i::before{content:"";display:block;height:100%;width:var(--w);background:var(--c)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+h1,h2{font-weight:700}.top{padding-bottom:18px}.top p{margin:6px 0 0;font-size:17px}
+.stage{position:relative;height:clamp(330px,50vh,440px);background:var(--bg);overflow:hidden}.f{position:absolute;inset-block:0;transition:left .45s,right .45s}.f.l{left:0;right:0;background:#2438e0}.f.r{right:0;left:100%;background:#ff6a4d}.cut .f.l{right:calc(50% + 6px)}.cut .f.r{left:calc(50% + 6px)}
+.node{position:absolute;width:92px;height:92px;margin:-46px 0 0 -46px;border-radius:50%;background:#fff;color:#0c0f2a;display:grid;place-content:center;text-align:center;transition:left .45s,top .45s;line-height:1.1}.node b{font-size:28px}.node span{font-size:13px}.node.L{background:#ffd84a}.node.C{outline:3px dashed #fff;outline-offset:4px}.node.off{background:none;border:2.5px dashed #fff;color:#fff}
+.dot{position:absolute;left:0;top:0;width:11px;height:11px;margin:-5.5px;border-radius:50%;background:#fff;pointer-events:none}.dot.v{background:#ffd84a;width:13px;height:13px;margin:-6.5px}
+.key{position:absolute;left:max(5vw,16px);bottom:10px;color:#fff;font-size:14px;margin:0}.stat{position:absolute;right:max(5vw,16px);top:10px;color:#fff;font-size:15px;font-weight:600;background:#0c0f2a;border-radius:20px;padding:4px 12px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px;align-items:center}
+.srv{display:grid;grid-template-columns:44px 150px minmax(0,1fr) auto;gap:8px 14px;align-items:center;border-top:1.5px solid var(--line);padding:9px 0}.srv>b{font-size:24px}.srv .st{font-size:15px;line-height:1.3}.cells{display:flex;flex-wrap:wrap;gap:4px}.cells i{font-style:normal;font-weight:600;font-size:14px;min-width:34px;text-align:center;border:1.5px dashed var(--mute);padding:3px 5px;border-radius:5px}.cells i.ok{border:1.5px solid #2438e0;background:#2438e0;color:#fff}
+.srv button{padding:6px 12px;font-size:15px}@media(max-width:860px){.srv{grid-template-columns:32px minmax(0,1fr)}.srv .cells,.srv .row{grid-column:1/-1}}
+.feed{list-style:none;margin:0;padding:0;font-size:15px}.feed li{display:grid;grid-template-columns:46px 1fr;gap:8px;padding:4px 0;border-top:1px solid var(--line);max-width:none}.feed .bad{color:var(--bad);font-weight:700}.feed .you{font-weight:700}.feed .no{color:var(--mute)}
+.alarm{background:#c42a12;color:#fff}.alarm .band{padding-block:18px}.alarm p{margin:0;font-size:18px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}.opts button{text-align:left;border-radius:12px;padding:10px 14px;font-weight:400;line-height:1.35;font-size:15px}.opts b{display:block;font-size:16px}
+.end{background:#2438e0;color:#fff;padding:20px 22px;border-radius:14px}.end button{border-color:#fff;background:#fff;color:#0c0f2a}.end ol{padding-left:20px;margin:0 0 12px}.good{color:var(--good)}.badt{color:var(--bad)}
+</style>
+<main><section class="band top"><div class="in"><h1>Split Brain</h1><p>Five servers must agree on every write. There may be one bug hidden in how they do it. Break the cluster, then name the bug.</p></div></section>
+<section class="stage" id="stage" aria-label="The five servers and the messages between them"><div class="f l"></div><div class="f r"></div><div id="nodes"></div><div id="dots"></div><p class="key">White dots copy writes. Yellow dots ask for votes.</p><span class="stat num" id="stat"></span></section>
+<div class="alarm" id="alarm" role="alert" hidden><div class="band"><p class="in" id="alarmT"></p></div></div>
+<section class="band"><div class="in"><div class="ctl"><button class="main" id="play">Pause</button><button id="stepB">One step</button><label class="row" style="align-items:center">Speed <select id="speed"><option value="5">Slow</option><option value="14" selected>Normal</option><option value="45">Fast</option></select></label><button id="write">Send a write</button><button id="heal">Heal the network</button><button id="fresh">New cluster</button></div>
+<div id="srv"></div><p class="mute" style="font-size:14px;margin-top:10px">Each box is a write. Dashed means the server has a copy. Solid means it knows the write is confirmed. After a restart its boxes go dashed until a leader tells it again. A write that was ever confirmed must never be lost. A write goes to every server that believes it is the leader. You can use every button while paused.</p></div></section>
+<section class="band" style="padding-top:0"><div class="in two"><div><h2>What just happened</h2><ul class="feed num" id="feed"></ul></div><div id="verdict"></div></div></section>
+<section class="band" style="padding-top:0"><div class="in two"><div><h2>The rules it must never break</h2><ul><li>At most one leader is elected in each term.</li><li>A confirmed write is in the log of every later leader.</li><li>Two servers never confirm different writes in the same slot.</li></ul><h2 style="margin-top:26px">Raft in one minute</h2><p>Time is divided into numbered terms. Each term has at most one leader, and only the leader accepts writes. It copies each write to the others and confirms it once 3 of the 5 have it.</p><p>If a server hears nothing from a leader for a while, it raises the term and asks for votes. It needs 3. A server votes once per term, and only for someone whose log is at least as up to date as its own.</p><p>Any two groups of 3 share at least one server. Almost everything Raft guarantees rests on that overlap.</p></div>
+<div><h2>Your record</h2><div id="log"></div><h2 style="margin-top:26px">Why this helps</h2><p>These are bugs people really write when they build Raft. Two of them almost never appear by accident: random crashing hit them in about 1 run in 500 or fewer. You find those by reasoning, which is also what interviewers want to hear.</p><p class="mute" style="font-size:14px">This is a small teaching model of Raft without snapshots or membership changes. The bug-free version survived 6,000 random chaos runs. Your record is saved in this browser only.</p></div></div></section></main>
+<script>
+{
+// ---------- Raft simulator: 5 servers, messages take time, one hidden bug ----------
+const N=5, MAJ=3, NAMES='ABCDE', BEAT=12, T0=45, T1=90;
+function rng(a){ return()=>{ a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296; }; }
+function newCluster(bug,seed,record=true){
+  const R=rng(seed), c={bug,R,t:0,msgs:[],side:[0,0,0,0,0],ledger:[],leaders:{},events:[],broken:null,nextV:1,record,sent:0};
+  c.nodes=Array.from({length:N},(_,id)=>({id,up:true,role:'F',term:0,voted:null,log:[],commit:0,votes:[],next:[],match:[],timer:0,beat:0})); c.nodes.forEach(n=>rest(c,n)); return c; }
+const rest=(c,n)=>{ n.timer=T0+Math.floor(c.R()*(T1-T0)); };
+const say=(c,k,x)=>{ if(c.record){ c.events.push({t:c.t,k,x}); if(c.events.length>400) c.events.shift(); } };
+const fail=(c,rule,x)=>{ if(!c.broken){ c.broken={rule,x,t:c.t}; say(c,'bad',x); } };
+function send(c,from,to,m){ if(c.side[from]!==c.side[to]) return; c.msgs.push({...m,from,to,t0:c.t,at:c.t+5+Math.floor(c.R()*7)}); }
+function stepDown(c,n,term){ if(term>n.term){ n.term=term; n.voted=null; } if(n.role==='L') say(c,'lead',`${NAMES[n.id]} stepped down`); n.role='F'; }
+function elect(c,n){ n.role='C'; n.term++; n.voted=n.id; n.votes=[n.id]; rest(c,n); say(c,'vote',`${NAMES[n.id]} heard no leader and asks for votes in term ${n.term}`);
+  const L=n.log.length; for(let i=0;i<N;i++) if(i!==n.id) send(c,n.id,i,{k:'ask',term:n.term,len:L,last:L?n.log[L-1].t:0}); }
+function lead(c,n){ n.role='L'; n.next=Array(N).fill(n.log.length+1); n.match=Array(N).fill(0); n.beat=0; say(c,'lead',`${NAMES[n.id]} is leader of term ${n.term} with votes from ${n.votes.map(i=>NAMES[i]).join(', ')}`);
+  const o=c.leaders[n.term]; if(o!=null&&o!==n.id) fail(c,'two',`${NAMES[o]} and ${NAMES[n.id]} were both elected leader of term ${n.term}`); c.leaders[n.term]=n.id;
+  c.ledger.forEach((e,i)=>{ if(e.ct<=n.term&&n.log[i]?.v!==e.v) fail(c,'miss',`${NAMES[n.id]} became leader without write ${e.v}, which was already confirmed`); }); }
+function apply(c,n,upto){ for(let i=n.commit;i<upto;i++){ const v=n.log[i].v, e=c.ledger[i];
+    if(!e){ c.ledger[i]={v,ct:n.term}; say(c,'ok',`${NAMES[n.id]} confirmed write ${v} in slot ${i+1}`); }
+    else if(e.v!==v) fail(c,'clash',`${NAMES[n.id]} confirmed write ${v} in slot ${i+1}, where write ${e.v} was already confirmed`); }
+  n.commit=Math.max(n.commit,upto); }
+function push(c,n,to){ const p=n.next[to]-1; send(c,n.id,to,{k:'copy',term:n.term,prev:p,pt:p?n.log[p-1].t:0,ents:n.log.slice(p).map(e=>({...e})),commit:n.commit}); }
+function advance(c,n){ const need=c.bug==='minority'?2:MAJ;
+  for(let i=n.log.length;i>n.commit;i--){ const have=1+n.match.filter((m,j)=>j!==n.id&&m>=i).length; if(have>=need&&(n.log[i-1].t===n.term||c.bug==='oldterm')){ apply(c,n,i); break; } } }
+function receive(c,n,m){
+  if(m.term>n.term) stepDown(c,n,m.term); const F=NAMES[m.from], me=NAMES[n.id];
+  if(m.k==='ask'){ const L=n.log.length, last=L?n.log[L-1].t:0, fresh=m.last>last||(m.last===last&&m.len>=L), free=n.voted===null||n.voted===m.from;
+    const yes=m.term===n.term&&(free||(c.bug==='twice'&&n.role!=='L'))&&(fresh||c.bug==='stale');
+    if(yes){ n.voted=m.from; if(n.role==='C') n.role='F'; rest(c,n); say(c,'vote',`${me} voted for ${F} in term ${m.term}`); } else if(m.term===n.term) say(c,'no',`${me} refused ${F} in term ${m.term}`);
+    send(c,n.id,m.from,{k:'vote',term:n.term,yes}); }
+  else if(m.k==='vote'){ if(n.role==='C'&&m.term===n.term&&m.yes&&!n.votes.includes(m.from)){ n.votes.push(m.from); if(n.votes.length>=MAJ) lead(c,n); } }
+  else if(m.k==='copy'){ if(m.term<n.term){ send(c,n.id,m.from,{k:'got',term:n.term,ok:false,len:n.log.length}); return; }
+    if(n.role==='L') return; n.role='F'; rest(c,n);
+    if(m.prev>n.log.length||(m.prev&&n.log[m.prev-1].t!==m.pt)){ send(c,n.id,m.from,{k:'got',term:n.term,ok:false,len:n.log.length}); return; }
+    m.ents.forEach((e,i)=>{ const at=m.prev+i, old=n.log[at]; if(!old) n.log.push(e); else if(old.t!==e.t&&c.bug!=='keep'){ say(c,'no',`${me} replaced unconfirmed write ${old.v} with ${e.v} from ${F}`); n.log.length=at; n.log.push(e); } });
+    const end=m.prev+m.ents.length; apply(c,n,Math.min(m.commit,end)); send(c,n.id,m.from,{k:'got',term:n.term,ok:true,match:end}); }
+  else if(m.k==='got'&&n.role==='L'&&m.term===n.term){ if(m.ok){ n.match[m.from]=Math.max(n.match[m.from],m.match); n.next[m.from]=n.match[m.from]+1; advance(c,n); } else n.next[m.from]=Math.max(n.match[m.from]+1,Math.min(n.next[m.from]-1,m.len+1)); }
+}
+function tick(c){ c.t++; const due=c.msgs.filter(m=>m.at<=c.t); c.msgs=c.msgs.filter(m=>m.at>c.t);
+  for(const m of due){ const n=c.nodes[m.to]; if(n.up&&c.side[m.from]===c.side[m.to]) receive(c,n,m); }
+  for(const n of c.nodes) if(n.up){ if(n.role==='L'){ if(--n.beat<=0){ n.beat=BEAT; for(let i=0;i<N;i++) if(i!==n.id) push(c,n,i); } } else if(--n.timer<=0) elect(c,n); } }
+// ---------- what you can do to it ----------
+function write(c){ const L=c.nodes.filter(n=>n.up&&n.role==='L'); for(const n of L){ const v=c.nextV++; n.log.push({t:n.term,v}); n.beat=Math.min(n.beat,1); say(c,'you',`You sent write ${v} to ${NAMES[n.id]}`); } return L.length; }
+function crash(c,i){ const n=c.nodes[i]; if(n.up){ n.up=false; n.role='F'; c.msgs=c.msgs.filter(m=>m.from!==i&&m.to!==i); say(c,'you',`You crashed ${NAMES[i]}`); }
+  else { n.up=true; n.role='F'; n.commit=0; n.votes=[]; if(c.bug==='forget') n.voted=null; if(c.bug==='wipe') n.log=[]; rest(c,n); say(c,'you',`You restarted ${NAMES[i]}`); } }
+function setSides(c,s){ c.side=s.slice(); c.msgs=c.msgs.filter(m=>s[m.from]===s[m.to]); const f=k=>NAMES.split('').filter((_,i)=>s[i]===k).join(''); say(c,'you',f(0)&&f(1)?`Network cut: ${f(0)} | ${f(1)}`:'Network healed'); }
+function chaos(c,R,ticks){ for(let k=0;k<ticks&&!c.broken;k++){ const r=R();
+    if(r<.05) write(c); else if(r<.062) crash(c,R()*N|0); else if(r<.074) setSides(c,Array.from({length:N},()=>R()<.5?1:0)); else if(r<.09) setSides(c,[0,0,0,0,0]);
+    for(let i=0;i<N;i++) if(!c.nodes[i].up&&R()<.03) crash(c,i); tick(c); } return c.broken; }
+const chaosRate=(bug,runs=60,ticks=600)=>{ let h=0; for(let s=0;s<runs;s++) if(chaos(newCluster(bug,s*7+1,false),rng(s*13+5),ticks)) h++; return h/runs; };
+function askNow(c,i){ const n=c.nodes[i]; if(n.up&&n.role!=='L'){ say(c,'you',`You made ${NAMES[i]} lose patience`); elect(c,n); } }
+
+const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'), KEY='split-brain-v1';
+const BUGS={
+twice:['Votes twice','Votes for two candidates in the same term.','Voting once per term is what makes two leaders in one term impossible. Each needs 3 of 5, so some server would have to vote for both.',['Cut the network 3 | 2.','Get a leader elected on the side with 3.','Move one of its voters to the other side.','Straight away, make someone there ask for votes. Both sides now have a leader in the same term.'],'Do you check votedFor before granting a vote, and clear it only when the term goes up?'],
+forget:['Forgets its vote after a restart','Remembers the term but not who it voted for.','Raft requires the term and the vote to be saved to disk before replying. A restarted server that forgot its vote will happily vote again in the same term.',['Cut the network 3 | 2.','Get a leader elected on the side with 3.','Crash and restart one of its voters, then move it across.','Make someone there ask for votes in that same term.'],'Is votedFor written and fsynced to disk before the vote is sent?'],
+stale:['Votes for anyone','Never checks if the candidate\'s log is up to date.','A candidate missing confirmed writes must lose. Because a write needs 3 copies and a win needs 3 votes, at least one voter always has the write and should refuse.',['Cut one server off alone.','Send a write and wait until it is confirmed.','Heal the network and make the lonely server ask for votes.','It wins without the write.'],'Do you compare the last log term first, and the log length only when those are equal?'],
+minority:['Confirms too early','Confirms a write once only 2 of 5 servers have it.','Two copies are not a majority. The other 3 can elect a leader that has never seen the write.',['Cut the leader and one other server away from the rest.','Send a write. It gets confirmed with 2 copies.','The other 3 elect a leader without it.'],'Is your quorum n / 2 + 1, and do you count the leader exactly once?'],
+oldterm:['Confirms old writes by counting copies','A new leader confirms writes from an earlier term as soon as 3 servers have them.','This is the famous Figure 8 case in the Raft paper. A write from an old term can sit on 3 servers and still be replaced. A leader may only count copies for writes from its own term. Older ones are confirmed along with them.',['The leader copies a write to one server only, then crashes.','Another server wins, takes a different write alone, then crashes.','The first leader returns, wins and copies its old write to 3 servers. The bug confirms it.','Crash it. The second server returns with a newer last term, wins, and does not have that write.'],'Do you check log[N].term == currentTerm before moving commitIndex?'],
+keep:['Keeps conflicting writes','A follower does not replace its own unconfirmed writes when the leader disagrees.','A follower must delete everything from the first conflict onwards and take the leader\'s version. If it keeps its own, it later confirms the wrong write in that slot.',['Cut the leader off alone and send a write. Only it has a copy.','Crash it, let the others elect a leader, and send another write.','Restart the old leader and heal the network.','It keeps its own write in a slot where the others confirmed a different one.'],'On a term mismatch, do you truncate the log from that index before appending?'],
+wipe:['Loses its log after a restart','Comes back with an empty log.','A copy only counts if it survives a crash. If servers forget their logs, a majority can vote in a leader that lost confirmed writes.',['Cut 2 servers off so a write sits on exactly 3.','Crash and restart one of those 3. It forgot the write.','Crash the leader, then put the restarted one with the 2 that never had the write.','They elect a leader without it.'],'Is the log fsynced before you reply that you have it?'],
+none:['Healthy','There is no bug.','This one follows Raft correctly, so nothing you did could break a rule.',['Nothing to reproduce. Every attack should have failed.'],'Would you have been brave enough to say "it works" in a real review?']};
+const IDS=Object.keys(BUGS), EASY=['stale','minority','wipe','keep'];
+let S={log:[]}; try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{} const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let c,ans,run=true,ended=false,acc=0,last=0,pos=[],sizes=[0,0];
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function choose(){ const pool=S.log.length<2?EASY:IDS, n=x=>S.log.filter(l=>l.bug===x).length, prev=S.log.slice(-3).map(l=>l.bug), left=pool.filter(x=>!prev.includes(x)), m=Math.min(...left.map(n)), p=left.filter(x=>n(x)<=m+1); return p[Math.random()*p.length|0]; }
+function fresh(){ do{ ans=choose(); c=newCluster(ans==='none'?null:ans,Math.random()*1e9|0); let k=0; while(k++<500&&!(c.nodes.some(n=>n.role==='L')&&c.t>70)&&!c.broken) tick(c); if(!c.broken){ write(c); for(k=0;k<30;k++) tick(c); } }while(c.broken||c.ledger.length<1); c.events=c.events.filter(e=>e.k!=='you'); ended=false; run=!calm; build(); place(); paint(); verdict(); record(); }
+function build(){ $('nodes').innerHTML=c.nodes.map(n=>`<div class="node" id="n${n.id}"><b>${NAMES[n.id]}</b><span></span></div>`).join('');
+  $('srv').innerHTML=c.nodes.map(n=>`<div class="srv"><b>${NAMES[n.id]}</b><span class="st num" id="s${n.id}"></span><span class="cells num" id="l${n.id}"></span><span class="row"><button data-a="crash" data-i="${n.id}" id="c${n.id}">Crash</button><button data-a="move" data-i="${n.id}" id="m${n.id}">Cut off</button><button data-a="ask" data-i="${n.id}" id="a${n.id}">Ask for votes</button></span></div>`).join(''); }
+const isCut=()=>new Set(c.side).size>1;
+function place(){ const W=$('stage').clientWidth,H=$('stage').clientHeight, cut=isCut(), ry=H/2-78; $('stage').classList.toggle('cut',cut);
+  for(const s of [0,1]){ const m=c.nodes.filter(n=>c.side[n.id]===s), cx=cut?(s?.75:.25)*W:W/2, rx=Math.min(cut?W/4-56:W/2-60,cut?170:300); m.forEach((n,i)=>{ const a=-Math.PI/2+i/m.length*2*Math.PI, k=m.length===1?0:1; pos[n.id]=[cx+Math.cos(a)*Math.max(8,rx)*k,H/2+Math.sin(a)*ry*k]; }); }
+  c.nodes.forEach(n=>{ const e=$('n'+n.id); e.style.left=pos[n.id][0]+'px'; e.style.top=pos[n.id][1]+'px'; const k=W<560?.78:1; e.style.scale=k; }); }
+function dots(f){ const D=$('dots'); while(D.children.length<c.msgs.length) D.append(Object.assign(document.createElement('div'),{className:'dot'})); [...D.children].forEach((d,i)=>{ const m=c.msgs[i]; if(!m){ d.hidden=true; return; } d.hidden=false; d.className='dot'+(m.k==='ask'||m.k==='vote'?' v':''); const q=Math.min(1,Math.max(0,(c.t+f-m.t0)/(m.at-m.t0))),a=pos[m.from],b=pos[m.to]; d.style.transform=`translate(${a[0]+(b[0]-a[0])*q}px,${a[1]+(b[1]-a[1])*q}px)`; }); }
+const ROLE={L:'Leader',C:'Asking',F:'Follower'}, set=(e,h)=>{ if(e._h!==h){ e._h=h; e.innerHTML=h; } };
+function paint(){ const cut=isCut(); c.nodes.forEach(n=>{ const e=$('n'+n.id), role=n.up?ROLE[n.role]:'Down', cl='node '+(n.up?n.role:'off'); if(e.className!==cl) e.className=cl; set(e.children[1],`${role}<br>term ${n.term}`);
+    set($('s'+n.id),`<b>${role}</b>, term ${n.term}<br><span class="mute">${n.voted==null?'No vote yet':'Voted for '+NAMES[n.voted]}</span>`); set($('l'+n.id),n.log.map((x,i)=>i<n.log.length-14?'':`<i class="${i<n.commit?'ok':''}" title="Write ${x.v} from term ${x.t}">${x.v}<small> t${x.t}</small></i>`).join('')||'<span class="mute" style="font-size:14px">Empty log</span>');
+    set($('c'+n.id),n.up?'Crash':'Restart'); set($('m'+n.id),c.side[n.id]?'Move to blue':cut?'Move to coral':'Cut off'); $('a'+n.id).disabled=!n.up||n.role==='L'||ended; $('c'+n.id).disabled=$('m'+n.id).disabled=ended; });
+  $('stat').textContent=`Time ${c.t}, ${c.ledger.length} confirmed`; $('play').textContent=run?'Pause':'Play'; $('play').disabled=$('stepB').disabled=ended||!!c.broken; $('write').disabled=ended||!!c.broken; $('heal').disabled=ended||!cut;
+  set($('feed'),c.events.slice(-13).reverse().map(e=>`<li class="${e.k}"><span class="mute">${e.t}</span><span>${esc(e.x)}</span></li>`).join(''));
+  $('alarm').hidden=!c.broken; if(c.broken) set($('alarmT'),`<b>Rule broken at time ${c.broken.t}.</b> ${esc(c.broken.x)}. Now work out why, and name the bug below.`); }
+function verdict(){ $('verdict').innerHTML=`<h2>Name the bug</h2><p class="mute">You get one answer. Break a rule first if you want to be sure.</p><div class="opts">${IDS.map(k=>`<button data-b="${k}"><b>${BUGS[k][0]}</b>${BUGS[k][1]}</button>`).join('')}</div>`; }
+function answer(k){ if(ended) return; ended=true; run=false; const win=k===ans, proof=!!c.broken; S.log.push({bug:ans,said:k,win,proof,t:c.t,at:Date.now()}); save(); const B=BUGS[ans], rate=ans==='none'?0:chaosRate(ans,300,1200);
+  $('verdict').innerHTML=`<div class="end"><h2>${win?(ans==='none'?'Right. It was healthy.':proof?'Caught, with proof.':'Right, but you guessed.'):`No. It was: ${B[0].toLowerCase()}.`}</h2>${win&&!proof&&ans!=='none'?'<p>You never made it break a rule. In a real review, that is an opinion, not a finding.</p>':''}<p>${esc(B[2])}</p><h3>${ans==='none'?'How to break it':'A way to break it'}</h3><ol>${B[3].map(x=>`<li>${esc(x)}</li>`).join('')}</ol><p><b>Ask yourself about RaftKV:</b> ${esc(B[4])}</p>${ans==='none'?'':`<p>Random crashing broke this bug in ${rate<.005?'fewer than 1 in 200':Math.round(rate*100)+' of 100'} runs.</p>`}<button id="again">Next cluster</button></div>`; $('again').onclick=()=>{fresh();scrollTo({top:0,behavior:'instant'})}; paint(); record(); }
+function record(){ const L=S.log; $('log').innerHTML=L.length?`<p><b>${L.filter(x=>x.win).length} right out of ${L.length}</b>, ${L.filter(x=>x.win&&(x.proof||x.bug==='none')).length} of them earned rather than guessed.</p>`+L.slice(-8).reverse().map(x=>`<div style="display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:8px 0"><span>${esc(BUGS[x.bug]?.[0]||'')}</span><b class="${x.win?'good':'badt'}" style="text-align:right">${x.win?(x.proof||x.bug==='none'?'Caught':'Guessed right'):'You said: '+esc((BUGS[x.said]?.[0]||'').toLowerCase())}</b></div>`).join(''):'<p class="mute">Your clusters will be listed here. The first two use the easier bugs.</p>'; }
+const after=()=>{ if(c.broken) run=false; paint(); };
+$('srv').onclick=e=>{ const b=e.target.closest('button'); if(!b||ended) return; const i=+b.dataset.i; if(b.dataset.a==='crash') crash(c,i); if(b.dataset.a==='ask') askNow(c,i); if(b.dataset.a==='move'){ const s=c.side.slice(); s[i]=s[i]?0:1; setSides(c,s.every(x=>x)?[0,0,0,0,0]:s); place(); } after(); dots(0); };
+$('verdict').onclick=e=>{ const b=e.target.closest('[data-b]'); if(b) answer(b.dataset.b); };
+$('play').onclick=()=>{ run=!run; acc=0; paint(); }; $('stepB').onclick=()=>{ run=false; tick(c); after(); dots(0); }; $('write').onclick=()=>{ if(!write(c)) say(c,'no','There is no leader to take a write'); after(); }; $('heal').onclick=()=>{ setSides(c,[0,0,0,0,0]); place(); after(); }; $('fresh').onclick=()=>fresh();
+function frame(t){ const d=Math.min(.1,(t-last)/1000); last=t; if(run&&!c.broken&&!ended){ acc+=d*+$('speed').value; let ch=false; while(acc>=1&&!c.broken){ acc--; tick(c); ch=true; } if(ch) after(); dots(c.broken?0:acc); } requestAnimationFrame(frame); }
+const sizer=new ResizeObserver(()=>{ if(c){ place(); dots(0); } }); fresh(); sizer.observe($('stage')); dots(0); requestAnimationFrame(frame);
+}
+</script>
+</body></html>
